@@ -15,7 +15,7 @@ The sound type is detected live in the browser from the video's audio. Nothing i
 - Several detection methods, chosen in the settings. Right now there is one, a **heuristic** (signal processing, no AI). An AI method (YAMNet) is planned.
 - An indicator on the player shows the detected type, its confidence, the current speed and the detection method. An optional graph shows the type probabilities over the last 30 seconds, plus the raw features for tuning.
 - Detection waits a different amount of time depending on the direction: it switches to music quickly and back to speech slowly, so the speed doesn't flip back and forth.
-- An optional rewind when music starts, so the bit that already played at high speed is heard again at normal speed.
+- An optional rewind when music starts (off by default), so the bit that already played at high speed is heard again at normal speed.
 - If you change the speed yourself, automatic mode pauses until the next video.
 - The interface is in English and Russian, switched in the popup.
 

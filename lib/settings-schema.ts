@@ -13,7 +13,7 @@ export interface Settings {
   rates: Record<SoundTypeId, number | null>;
   showIndicator: boolean;
   showGraph: boolean;
-  /** Seconds of music played at the previous (fast) speed to rewind on music onset. 0 = off. */
+  /** Seconds to rewind when music starts (to replay what played too fast). 0 = off (default). */
   rewindOnMusicSec: number;
   pauseOnManualChange: boolean;
 }
@@ -26,7 +26,7 @@ export function defaultSettings(): Settings {
     rates: Object.fromEntries(SOUND_TYPES.map((t) => [t.id, t.defaultRate])) as Settings['rates'],
     showIndicator: true,
     showGraph: true,
-    rewindOnMusicSec: 1,
+    rewindOnMusicSec: 0,
     pauseOnManualChange: true,
   };
 }
