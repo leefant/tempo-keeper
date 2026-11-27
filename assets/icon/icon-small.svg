@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- Simplified "split wave" for 16/32 px: 3 thick bars (speech) + bold note (music) -->
+  <rect width="120" height="120" rx="24" fill="#1e2a3a"/>
+  <g stroke="#4fc3f7" stroke-width="11" stroke-linecap="round">
+    <line x1="22" y1="46" x2="22" y2="74"/>
+    <line x1="41" y1="26" x2="41" y2="94"/>
+    <line x1="60" y1="40" x2="60" y2="80"/>
+  </g>
+  <circle cx="88" cy="86" r="14" fill="#ffb74d"/>
+  <path d="M99 86 V28 Q113 33 113 52" fill="none" stroke="#ffb74d" stroke-width="10" stroke-linecap="round"/>
+</svg>
