@@ -1,0 +1,4 @@
+{
+  "extName": { "message": "Tempo Keeper" },
+  "extDescription": { "message": "Автоматически меняет скорость воспроизведения YouTube в зависимости от того, звучит речь или музыка." }
+}

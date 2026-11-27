@@ -1,0 +1,23 @@
+{
+  "name": "tempo-keeper",
+  "description": "Automatically switches YouTube playback speed depending on whether speech or music is playing.",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "compile": "tsc --noEmit",
+    "test": "vitest run",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vitest": "~5.1.2",
+    "wxt": "^0.21.5"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
