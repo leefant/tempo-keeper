@@ -1,17 +1,19 @@
-import { SOUND_TYPE_IDS, type Scores, type SoundTypeId } from './sound-types';
+import { SOUND_TYPES, SOUND_TYPE_IDS, type Scores, type SoundTypeId } from './sound-types';
 
 export interface DecisionOptions {
-  /** EMA weight of a new score update, 0..1 (1 = no smoothing). */
-  emaAlpha: number;
+  /**
+   * Time constant of the score smoothing, ms (0 = no smoothing). Time-based, so a classifier
+   * that updates rarely (YAMNet, every ~0.5 s) is not smoothed more than a frequent one.
+   */
+  emaTauMs: number;
   /** How long a type must lead before it is accepted, per type, ms. */
   enterMs: Partial<Record<SoundTypeId, number>>;
   defaultEnterMs: number;
 }
 
 export const DEFAULT_DECISION_OPTIONS: DecisionOptions = {
-  emaAlpha: 0.5,
-  // Asymmetric: switch to music fast (missing music is worse), back to speech slowly.
-  enterMs: { music: 600, speech: 2000, silence: 1500 },
+  emaTauMs: 250,
+  enterMs: Object.fromEntries(SOUND_TYPES.map((t) => [t.id, t.defaultDelaySec * 1000])),
   defaultEnterMs: 1000,
 };
 
@@ -29,8 +31,14 @@ export class DecisionEngine {
   private current: SoundTypeId | null = null;
   private candidate: SoundTypeId | null = null;
   private candidateSince = 0;
+  private lastUpdateMs: number | null = null;
 
-  constructor(private readonly options: DecisionOptions = DEFAULT_DECISION_OPTIONS) {}
+  constructor(private options: DecisionOptions = DEFAULT_DECISION_OPTIONS) {}
+
+  /** Changes the switching delays on the fly; a pending candidate is measured against the new ones. */
+  setEnterMs(enterMs: DecisionOptions['enterMs']): void {
+    this.options = { ...this.options, enterMs };
+  }
 
   get currentType(): SoundTypeId | null {
     return this.current;
@@ -44,10 +52,14 @@ export class DecisionEngine {
     this.smoothed = {};
     this.current = null;
     this.candidate = null;
+    this.lastUpdateMs = null;
   }
 
   update(scores: Scores, nowMs: number): DecisionResult {
-    const a = this.options.emaAlpha;
+    const dt = this.lastUpdateMs === null ? Infinity : Math.max(0, nowMs - this.lastUpdateMs);
+    this.lastUpdateMs = nowMs;
+    const tau = this.options.emaTauMs;
+    const a = tau > 0 ? 1 - Math.exp(-dt / tau) : 1;
     for (const id of SOUND_TYPE_IDS) {
       const v = scores[id];
       if (v === undefined) continue;

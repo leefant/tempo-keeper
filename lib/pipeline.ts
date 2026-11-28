@@ -3,7 +3,7 @@ import { createClassifier, type ClassifierEnv } from './classifiers/factory';
 import type { Classifier } from './classifiers/types';
 import { HEURISTIC_PARAMS } from './classifiers/heuristic';
 import type { ClassifierId } from './classifiers/registry';
-import { DecisionEngine } from './decision';
+import { DEFAULT_DECISION_OPTIONS, DecisionEngine } from './decision';
 import { makeRow, Recorder, type RecordingFile, type RecordingStatus } from './recording';
 import { RateController } from './rate-controller';
 import type { Settings } from './settings-schema';
@@ -27,13 +27,17 @@ const NO_AUDIO_SEC = 5;
 /** Where the current page is, for recording rows. Supplied by the content script. */
 export type RecordingContext = () => { video: string; ad: boolean };
 
+function enterMsFrom(settings: Settings): Record<string, number> {
+  return Object.fromEntries(Object.entries(settings.delays).map(([id, sec]) => [id, sec * 1000]));
+}
+
 /** capture → classifier → decision → rate controller, plus state for the indicator. */
 export class TempoPipeline {
   private video: HTMLMediaElement | null = null;
   private tap: AudioTap | null = null;
   private classifier: Classifier;
   private classifierReady = false;
-  private readonly decision = new DecisionEngine();
+  private readonly decision: DecisionEngine;
   private readonly rate: RateController;
   private lastVersion = -1;
   private lastClassifierStatus: string | undefined;
@@ -57,6 +61,7 @@ export class TempoPipeline {
     private readonly workletUrl: string,
     private readonly env: ClassifierEnv,
   ) {
+    this.decision = new DecisionEngine({ ...DEFAULT_DECISION_OPTIONS, enterMs: enterMsFrom(settings) });
     this.rate = new RateController(() => this.settings);
     this.rate.onChange = () => this.emit(false);
     this.classifier = createClassifier(settings.classifierId, env);
@@ -132,6 +137,7 @@ export class TempoPipeline {
       if (this.tap) void this.initClassifier();
       if (this.recorder.active) this.ensureShadow();
     }
+    if (JSON.stringify(next.delays) !== JSON.stringify(prev.delays)) this.decision.setEnterMs(enterMsFrom(next));
     if (next.enabled && !prev.enabled) this.rate.manualOverride = false;
     if (!next.enabled && prev.enabled) this.rate.restoreBaseRate();
     else this.rate.reapply();

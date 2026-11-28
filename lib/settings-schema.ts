@@ -4,6 +4,7 @@ import { DEFAULT_CLASSIFIER_ID, isClassifierId, type ClassifierId } from './clas
 
 export const MIN_RATE = 0.25;
 export const MAX_RATE = 4;
+export const MAX_DELAY_SEC = 5;
 
 export interface Settings {
   language: LanguageCode;
@@ -16,6 +17,8 @@ export interface Settings {
   /** Seconds to rewind when music starts (to replay what played too fast). 0 = off (default). */
   rewindOnMusicSec: number;
   pauseOnManualChange: boolean;
+  /** How long a type must lead before the speed switches to it, seconds. */
+  delays: Record<SoundTypeId, number>;
 }
 
 export function defaultSettings(): Settings {
@@ -28,7 +31,23 @@ export function defaultSettings(): Settings {
     showGraph: true,
     rewindOnMusicSec: 0,
     pauseOnManualChange: true,
+    delays: defaultDelays(),
   };
+}
+
+export function defaultDelays(): Settings['delays'] {
+  return Object.fromEntries(SOUND_TYPES.map((t) => [t.id, t.defaultDelaySec])) as Settings['delays'];
+}
+
+/** Ready-made sets of delays shown as buttons in the popup. */
+export const DELAY_PRESETS = {
+  fast: { speech: 0.8, music: 0.3, silence: 0.8 },
+  normal: defaultDelays(),
+  stable: { speech: 3, music: 1, silence: 2 },
+} as const satisfies Record<string, Settings['delays']>;
+
+export function clampDelay(sec: number): number {
+  return Math.min(MAX_DELAY_SEC, Math.max(0, Math.round(sec * 10) / 10));
 }
 
 export function clampRate(rate: number): number {
@@ -46,6 +65,11 @@ export function normalizeSettings(raw: unknown): Settings {
     if (v === null) rates[t.id] = null;
     else if (typeof v === 'number' && Number.isFinite(v)) rates[t.id] = clampRate(v);
   }
+  const delays = defaultDelays();
+  for (const t of SOUND_TYPES) {
+    const v = r.delays?.[t.id];
+    if (typeof v === 'number' && Number.isFinite(v)) delays[t.id] = clampDelay(v);
+  }
   const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
   return {
     language: isLanguageCode(r.language) ? r.language : d.language,
@@ -59,5 +83,6 @@ export function normalizeSettings(raw: unknown): Settings {
         ? Math.min(5, Math.max(0, r.rewindOnMusicSec))
         : d.rewindOnMusicSec,
     pauseOnManualChange: bool(r.pauseOnManualChange, d.pauseOnManualChange),
+    delays,
   };
 }
