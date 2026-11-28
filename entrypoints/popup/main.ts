@@ -1,11 +1,62 @@
 import { CLASSIFIERS } from '@/lib/classifiers/registry';
 import { LANGUAGES, t, type MessageKey } from '@/lib/i18n';
 import { defaultSettings, loadSettings, saveSettings, watchSettings, MAX_RATE, MIN_RATE, clampRate, type Settings } from '@/lib/settings';
+import type { PopupMessage, RecordingReply } from '@/lib/messages';
 import { SOUND_TYPES } from '@/lib/sound-types';
 
 const PRESETS = [1, 1.5, 2];
+/**
+ * The "Recording for tuning" section is a developer tool (see README, "Tuning the heuristic").
+ * Hidden by default; set to true and rebuild to record data for `npm run fit`.
+ */
+const SHOW_RECORDING = false;
 const app = document.getElementById('app')!;
 let settings: Settings = defaultSettings();
+
+// Recording section: updated on its own (polled), so typing in other fields is not disturbed.
+const recBox = document.createElement('section');
+let recReply: RecordingReply | null = null;
+let recNote: { key: MessageKey; params?: Record<string, string | number> } | null = null;
+
+async function sendToTab(msg: PopupMessage): Promise<RecordingReply | null> {
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id === undefined) return null;
+    return ((await browser.tabs.sendMessage(tab.id, msg)) as RecordingReply | undefined) ?? null;
+  } catch {
+    return null; // no content script in this tab (not YouTube, or opened before an update)
+  }
+}
+
+async function refreshRecording(msg: PopupMessage = { type: 'recording:status' }): Promise<void> {
+  recReply = await sendToTab(msg);
+  if (!recReply) recNote = { key: 'rec.noTab' };
+  else if (msg.type === 'recording:stop')
+    recNote = recReply.savedFile
+      ? { key: 'rec.saved', params: { samples: recReply.savedSamples ?? 0, file: recReply.savedFile } }
+      : { key: 'rec.empty' };
+  else if (msg.type === 'recording:start' || recNote?.key === 'rec.noTab') recNote = null;
+  renderRecording();
+}
+
+function renderRecording(): void {
+  const tr = (key: MessageKey, params?: Record<string, string | number>) => t(key, settings.language, params);
+  const r = recReply;
+  const status = !r
+    ? ''
+    : r.active
+      ? tr('rec.active', { samples: r.samples, videos: r.videos, minutes: Math.floor(r.seconds / 60) })
+      : tr('rec.idle');
+  const button = r?.active
+    ? h('button', { className: 'rec-button active', onclick: () => refreshRecording({ type: 'recording:stop' }) }, tr('rec.stop'))
+    : h('button', { className: 'rec-button', disabled: !r, onclick: () => refreshRecording({ type: 'recording:start' }) }, tr('rec.start'));
+  recBox.replaceChildren(
+    h('h2', {}, tr('rec.title')),
+    h('div', { className: 'rec-row' }, button, h('span', { className: r?.active ? 'rec-status live' : 'rec-status' }, status)),
+    ...(recNote ? [h('p', { className: 'hint' }, tr(recNote.key, recNote.params))] : []),
+    h('p', { className: 'hint' }, tr('rec.hint')),
+  );
+}
 
 function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -150,12 +201,17 @@ function render(): void {
     ),
   );
 
-  app.replaceChildren(header, general, rates, display);
+  if (SHOW_RECORDING) renderRecording();
+  app.replaceChildren(header, general, rates, display, ...(SHOW_RECORDING ? [recBox] : []));
 }
 
 void (async () => {
   settings = await loadSettings();
   render();
+  if (SHOW_RECORDING) {
+    await refreshRecording();
+    setInterval(() => void refreshRecording(), 1000);
+  }
   watchSettings((next) => {
     if (JSON.stringify(next) !== JSON.stringify(settings)) {
       settings = next;

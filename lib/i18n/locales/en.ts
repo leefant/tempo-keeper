@@ -22,6 +22,16 @@ export const en = {
   'popup.pauseOnManual': 'Pause auto mode when I change speed manually',
   'popup.reset': 'Reset to defaults',
 
+  'rec.title': 'Recording for tuning',
+  'rec.hint': 'Saves the heuristic features and YAMNet answers while videos play, to tune the heuristic. For best results turn off Automatic speed and watch at 1×. Only numbers are saved, no audio.',
+  'rec.start': 'Start recording',
+  'rec.stop': 'Stop and save',
+  'rec.idle': 'Not recording',
+  'rec.active': 'Recording: {samples} samples · {videos} videos · {minutes} min',
+  'rec.saved': 'Saved {samples} samples to Downloads: {file}',
+  'rec.empty': 'Nothing was recorded: play a video while recording.',
+  'rec.noTab': 'Open a YouTube video in this tab (reload it if it was open before the extension was updated).',
+
   'overlay.manual': 'manual',
   'overlay.disabled': 'off',
   'overlay.noAudio': 'no audio access',

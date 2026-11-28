@@ -20,7 +20,9 @@ export function isLanguageCode(code: unknown): code is LanguageCode {
   return LANGUAGES.some((l) => l.code === code);
 }
 
-export function t(key: MessageKey, lang: string): string {
+/** Translates a key; `{name}` placeholders are replaced from `params`. */
+export function t(key: MessageKey, lang: string, params?: Record<string, string | number>): string {
   const dict = LANGUAGES.find((l) => l.code === lang)?.messages ?? en;
-  return dict[key] ?? en[key] ?? key;
+  const text: string = dict[key] ?? en[key] ?? key;
+  return params ? text.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m)) : text;
 }

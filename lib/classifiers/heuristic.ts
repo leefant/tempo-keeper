@@ -14,12 +14,12 @@ export const HEURISTIC_PARAMS = {
   /** Syllable-rate modulation band at 1x speed, Hz (scaled by playbackRate). */
   modBandHz: [2.5, 7] as [number, number],
   features: {
-    lowEnergyRatio: { center: 0.28, scale: 0.08, weight: 1.2 },
-    hzcrr: { center: 0.1, scale: 0.05, weight: 0.8 },
-    modulation4Hz: { center: 0.3, scale: 0.1, weight: 1.2 },
-    fluxCv: { center: 0.9, scale: 0.3, weight: 0.6 },
+    lowEnergyRatio: { center: 0.2344, scale: 0.0631, weight: 0.862 },
+    hzcrr: { center: 0.1617, scale: 0.0227, weight: 0.162 },
+    modulation4Hz: { center: 0.369, scale: 0.0488, weight: 0.237 },
+    fluxCv: { center: 0.3321, scale: 0.0551, weight: 0.502 },
   },
-  bias: 0,
+  bias: -0.382,
   /** Window is silence when its RMS is below this fraction of the long-term loudness... */
   silenceRelative: 0.08,
   /** ...or below this absolute level (≈ -66 dBFS). */

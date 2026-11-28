@@ -65,6 +65,18 @@ After changing the code, run `npm run build` again and click **Reload** on the e
 | `npm run compile` | Type check (`tsc --noEmit`) |
 | `npm run zip` | Packs a zip for the Chrome Web Store |
 | `npm run icons` | Renders the PNG icons from the SVG sources |
+| `npm run fit` | Tunes the heuristic on recordings (see [Tuning the heuristic](#tuning-the-heuristic)) |
+
+### Continuous integration
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `main` and on every pull request:
+
+1. installs Node from `.nvmrc` and the dependencies (`npm ci`);
+2. checks types (`npm run compile`);
+3. runs the unit tests (`npm test`);
+4. builds and zips the extension (`npm run zip`).
+
+The zip is attached to the run as an artifact (kept for 14 days). Download it from the run page, unzip it and load the folder with **Load unpacked**. You can also start a run by hand from the Actions tab (**Run workflow**).
 
 ### Continuous integration
 
@@ -141,6 +153,33 @@ All weights and thresholds live in `HEURISTIC_PARAMS` in [`lib/classifiers/heuri
 
 **Where the model comes from.** The ready-made TF.js YAMNet is no longer downloadable from TF Hub or Kaggle, so the official Google weights (`yamnet.h5`) and model code (tensorflow/models) were converted with [`scripts/convert-yamnet.py`](scripts/convert-yamnet.py). The result (float32 weights, ~15 MB; float16 quantization changed the scores noticeably) is committed to `public/models/yamnet/`. You only need to run the conversion again to change the model; the script header lists its requirements. The YAMNet model is distributed by Google under the Apache 2.0 license.
 
+## Tuning the heuristic
+
+The heuristic's weights were first set by hand and checked only on synthetic signals; the current ones were fitted on 9 instrument reviews (about 2.5 hours). To tune them further on real reviews, the extension can record data while you watch, and a script fits the weights, with YAMNet acting as the "teacher".
+
+**1. Record.** The recording section is hidden in the popup by default: set `SHOW_RECORDING = true` in [`entrypoints/popup/main.ts`](entrypoints/popup/main.ts) and rebuild. Open a review on YouTube, click the extension icon and press **Start recording** in the "Recording for tuning" section. While recording, the heuristic and YAMNet both run, and about twice a second the extension stores the heuristic's features next to YAMNet's answer for the same moment. You can switch between videos in the same tab. Press **Stop and save**: the browser saves `tempo-keeper-recording-<date>.json` to Downloads.
+
+- Record 5–10 different reviews (guitars, synths, pedals, drums) with both talking and playing.
+- For the most reliable labels, turn off **Automatic speed** and watch at 1×: YAMNet was trained on normal-speed audio.
+- Only numbers are saved (features, YAMNet scores, video time and video ID), never audio. Ads are marked and skipped.
+- The recording lives in the tab's memory: save it before closing the tab or reloading the extension.
+
+**2. Fit.** Put the files into `data/recordings/` (ignored by git) and run:
+
+```bash
+npm run fit
+```
+
+The script labels each row with YAMNet's answer (rows where YAMNet is unsure are skipped) and fits a logistic regression on the heuristic's four features. It prints:
+- how well each feature separates speech from music;
+- agreement with YAMNet for the current and the fitted weights, measured by cross-validation: each video is left out in turn and scored by weights fitted on the others, so the numbers reflect videos the fit has not seen;
+- how the silence detection agrees with YAMNet;
+- the suggested `HEURISTIC_PARAMS`.
+
+A full report is written to `data/fit-report.json`.
+
+**3. Apply.** `npm run fit -- --apply` writes the new weights into [`lib/classifiers/heuristic.ts`](lib/classifiers/heuristic.ts). It refuses to apply when there is too little data (fewer than 200 rows of speech or of music) or when on held-out data the fitted weights lose balanced accuracy or recognise less music (playing music at 2× is the costlier mistake); `--force` overrides both. Then run the tests, rebuild and reload the extension. Other options: `--min-confidence 0.7` (how sure YAMNet must be for a row to be used, default 0.6) and explicit file paths instead of `data/recordings/`.
+
 ## Project layout
 
 ```
@@ -162,6 +201,8 @@ lib/
   decision.ts            smoothing and hysteresis
   rate-controller.ts     applying the speed, manual changes, rewind
   pipeline.ts            connects all the stages
+  recording.ts           recording mode (rows of heuristic features + YAMNet answers)
+  messages.ts            popup ↔ content script messages
   sound-types.ts         list of sound types
   settings*.ts           settings: schema, validation, storage
   i18n/                  translation dictionaries
@@ -173,6 +214,9 @@ public/
 assets/icon/             SVG icon sources
 scripts/build-icons.mjs  renders SVG to PNG
 scripts/convert-yamnet.py converts the official YAMNet to TF.js
+scripts/fit-heuristic.mjs tunes the heuristic on recordings (npm run fit)
+scripts/lib/fit-core.mjs  labelling, logistic regression, evaluation
+data/recordings/         your recordings (not in git)
 tests/                   unit tests on synthetic signals
 ```
 
@@ -202,7 +246,8 @@ tests/                   unit tests on synthetic signals
 ## Roadmap
 
 - [x] YAMNet classifier (TensorFlow.js)
-- [ ] Tuning the heuristic on real reviews
+- [x] Tools for tuning the heuristic: recording mode and `npm run fit`
+- [x] Tuning the heuristic on real reviews (9 videos: agreement with YAMNet 84.0% → 87.9%, music recognised 77.6% → 82.5%)
 - [ ] Firefox support
 - [x] Icons
 - [ ] Chrome Web Store release
