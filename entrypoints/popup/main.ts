@@ -65,7 +65,7 @@ function render(): void {
         'select',
         { onchange: (e: Event) => update((n) => (n.classifierId = (e.target as HTMLSelectElement).value as Settings['classifierId'])) },
         ...CLASSIFIERS.map((c) =>
-          h('option', { value: c.id, selected: c.id === s.classifierId, disabled: c.create === null }, tr(c.labelKey)),
+          h('option', { value: c.id, selected: c.id === s.classifierId, disabled: !c.available }, tr(c.labelKey)),
         ),
       ),
     ),

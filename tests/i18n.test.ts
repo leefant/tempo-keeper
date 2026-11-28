@@ -21,7 +21,7 @@ describe('settings', () => {
   });
 
   it('normalizes invalid / partial stored settings', () => {
-    const s = normalizeSettings({ language: 'de', rates: { speech: 10, music: null }, classifierId: 'yamnet' });
+    const s = normalizeSettings({ language: 'de', rates: { speech: 10, music: null }, classifierId: 'no-such-engine' });
     expect(s.language).toBe('en');
     expect(s.rates.speech).toBe(4);
     expect(s.rates.music).toBeNull();

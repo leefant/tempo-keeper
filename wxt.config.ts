@@ -8,7 +8,7 @@ export default defineConfig({
     permissions: ['storage'],
     web_accessible_resources: [
       {
-        resources: ['pcm-tap-worklet.js'],
+        resources: ['pcm-tap-worklet.js', 'models/yamnet/*'],
         matches: ['*://*.youtube.com/*'],
       },
     ],
