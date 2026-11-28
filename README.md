@@ -18,7 +18,7 @@ The sound type is detected live in the browser from the video's audio. Nothing i
   - **Heuristic**: signal processing, no AI. Light and instant, but less accurate.
   - **YAMNet (AI)**: Google's sound classification neural network running locally in TensorFlow.js. More accurate, but heavier.
 - An indicator on the player shows the detected type, its confidence, the current speed and the detection method. An optional graph shows the type probabilities over the last 30 seconds, plus the raw features for tuning.
-- Detection waits a different amount of time depending on the direction: it switches to music quickly and back to speech slowly, so the speed doesn't flip back and forth.
+- Switching delay per sound type, with Fast / Normal / Stable presets. By default it switches to music quickly (0.6 s) and back to speech slowly (2 s), so the speed doesn't flip back and forth; shorter delays switch faster but more often by mistake.
 - An optional rewind when music starts (off by default), so the bit that already played at high speed is heard again at normal speed.
 - If you change the speed yourself, automatic mode pauses until the next video.
 - The interface is in English and Russian, switched in the popup.
@@ -240,7 +240,7 @@ tests/                   unit tests on synthetic signals
 
 - The heuristic is the simplest and least accurate method. It struggles with speech over a playing instrument, with playing that has commentary on top, and with rhythmic music around 4–8 Hz.
 - YAMNet was trained on audio at normal speed. At 2× speech is usually still recognised, but confidence may drop. TensorFlow.js adds about 1 MB to the content script, and on machines without a GPU inference runs on the CPU and loads it more.
-- Switching happens with a delay of 0.6–2 seconds, the time needed to detect the type. The rewind option partly makes up for it.
+- Switching lags behind the sound: the configurable delay (0.6–2 s by default) plus about a second the classifier needs to hear the new sound (the heuristic looks at a 1.5 s window, YAMNet at 0.96 s). Even with zero delay it is not instant. The rewind option partly makes up for it.
 - Chrome only for now. The code uses standard WebExtensions and Web Audio APIs, so a Firefox port should be straightforward.
 
 ## Roadmap

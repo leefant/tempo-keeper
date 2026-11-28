@@ -12,7 +12,7 @@ function run(engine: DecisionEngine, scores: typeof speech, fromMs: number, toMs
 
 describe('DecisionEngine', () => {
   it('needs the type to lead for enterMs before accepting it', () => {
-    const e = new DecisionEngine({ emaAlpha: 1, enterMs: { speech: 1000 }, defaultEnterMs: 500 });
+    const e = new DecisionEngine({ emaTauMs: 0, enterMs: { speech: 1000 }, defaultEnterMs: 500 });
     expect(e.update(speech, 0).current).toBeNull();
     expect(e.update(speech, 750).current).toBeNull();
     const r = e.update(speech, 1000);
@@ -21,7 +21,7 @@ describe('DecisionEngine', () => {
   });
 
   it('switches to music faster than back to speech (asymmetric)', () => {
-    const e = new DecisionEngine({ emaAlpha: 1, enterMs: { music: 500, speech: 2000 }, defaultEnterMs: 1000 });
+    const e = new DecisionEngine({ emaTauMs: 0, enterMs: { music: 500, speech: 2000 }, defaultEnterMs: 1000 });
     run(e, speech, 0, 2500);
     expect(e.currentType).toBe('speech');
     run(e, music, 3000, 3500);
@@ -33,7 +33,7 @@ describe('DecisionEngine', () => {
   });
 
   it('ignores short blips', () => {
-    const e = new DecisionEngine({ emaAlpha: 1, enterMs: { music: 600, speech: 600 }, defaultEnterMs: 600 });
+    const e = new DecisionEngine({ emaTauMs: 0, enterMs: { music: 600, speech: 600 }, defaultEnterMs: 600 });
     run(e, speech, 0, 1000);
     e.update(music, 1250);
     e.update(speech, 1500);
@@ -41,10 +41,25 @@ describe('DecisionEngine', () => {
     expect(e.currentType).toBe('speech');
   });
 
-  it('smooths scores with EMA', () => {
-    const e = new DecisionEngine({ emaAlpha: 0.5, enterMs: {}, defaultEnterMs: 0 });
+  it('smooths scores by time, not by number of updates', () => {
+    const tau = 250;
+    const e = new DecisionEngine({ emaTauMs: tau, enterMs: {}, defaultEnterMs: 0 });
     e.update({ speech: 1, music: 0 }, 0);
-    const r = e.update({ speech: 0, music: 1 }, 100);
+    // One update after tau·ln2 ms moves the score halfway...
+    const r = e.update({ speech: 0, music: 1 }, tau * Math.LN2);
     expect(r.smoothed.speech).toBeCloseTo(0.5);
+    // ...and so do two updates over the same time.
+    const e2 = new DecisionEngine({ emaTauMs: tau, enterMs: {}, defaultEnterMs: 0 });
+    e2.update({ speech: 1, music: 0 }, 0);
+    e2.update({ speech: 0, music: 1 }, (tau * Math.LN2) / 2);
+    expect(e2.update({ speech: 0, music: 1 }, tau * Math.LN2).smoothed.speech).toBeCloseTo(0.5);
+  });
+
+  it('applies new switching delays on the fly', () => {
+    const e = new DecisionEngine({ emaTauMs: 0, enterMs: { speech: 2000 }, defaultEnterMs: 2000 });
+    e.update(speech, 0);
+    expect(e.update(speech, 500).current).toBeNull();
+    e.setEnterMs({ speech: 500 });
+    expect(e.update(speech, 750).current).toBe('speech');
   });
 });

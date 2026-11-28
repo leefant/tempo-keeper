@@ -25,6 +25,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .type-name { display: flex; align-items: center; gap: 6px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; }
 .presets { display: flex; gap: 3px; }
+.presets.wide button { flex: 1; }
 .presets button, .reset {
   font: inherit; font-size: 11px; color: inherit; background: transparent;
   border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; cursor: pointer;

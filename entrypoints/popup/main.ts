@@ -1,6 +1,9 @@
 import { CLASSIFIERS } from '@/lib/classifiers/registry';
 import { LANGUAGES, t, type MessageKey } from '@/lib/i18n';
-import { defaultSettings, loadSettings, saveSettings, watchSettings, MAX_RATE, MIN_RATE, clampRate, type Settings } from '@/lib/settings';
+import {
+  defaultSettings, loadSettings, saveSettings, watchSettings, MAX_RATE, MIN_RATE, MAX_DELAY_SEC, DELAY_PRESETS,
+  clampRate, clampDelay, type Settings,
+} from '@/lib/settings';
 import type { PopupMessage, RecordingReply } from '@/lib/messages';
 import { SOUND_TYPES } from '@/lib/sound-types';
 
@@ -157,6 +160,51 @@ function render(): void {
     );
   }
 
+  const delayPresetKeys = { fast: 'popup.delayFast', normal: 'popup.delayNormal', stable: 'popup.delayStable' } as const;
+  const delays = h(
+    'section',
+    {},
+    h('h2', {}, tr('popup.delays')),
+    h(
+      'div',
+      { className: 'presets wide' },
+      ...Object.entries(DELAY_PRESETS).map(([name, preset]) =>
+        h(
+          'button',
+          {
+            className: SOUND_TYPES.every((t) => s.delays[t.id] === preset[t.id]) ? 'active' : '',
+            onclick: () => update((n) => (n.delays = { ...preset })),
+          },
+          tr(delayPresetKeys[name as keyof typeof delayPresetKeys]),
+        ),
+      ),
+    ),
+  );
+  for (const type of SOUND_TYPES) {
+    const dot = h('span', { className: 'dot' });
+    dot.style.background = type.color;
+    delays.append(
+      h(
+        'label',
+        { className: 'row' },
+        h('span', { className: 'type-name' }, dot, tr(type.labelKey)),
+        h('input', {
+          type: 'number',
+          min: '0',
+          max: String(MAX_DELAY_SEC),
+          step: '0.1',
+          value: String(s.delays[type.id]),
+          onchange: (e: Event) => {
+            const num = Number((e.target as HTMLInputElement).value.replace(',', '.'));
+            if (Number.isFinite(num)) void update((n) => (n.delays[type.id] = clampDelay(num)));
+            else render();
+          },
+        }),
+      ),
+    );
+  }
+  delays.append(h('p', { className: 'hint' }, tr('popup.delaysHint')));
+
   const checkbox = (key: 'showIndicator' | 'showGraph' | 'pauseOnManualChange', label: MessageKey) =>
     h(
       'label',
@@ -202,7 +250,7 @@ function render(): void {
   );
 
   if (SHOW_RECORDING) renderRecording();
-  app.replaceChildren(header, general, rates, display, ...(SHOW_RECORDING ? [recBox] : []));
+  app.replaceChildren(header, general, rates, delays, display, ...(SHOW_RECORDING ? [recBox] : []));
 }
 
 void (async () => {
