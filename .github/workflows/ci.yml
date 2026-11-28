@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Cancel an older run of the same branch/PR when a new commit arrives.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Type check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run compile
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build and zip the extension
+        run: npm run zip
+
+      - name: Upload the extension zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: tempo-keeper-chrome-${{ github.sha }}
+          path: .output/*-chrome.zip
+          # .output starts with a dot; upload-artifact skips hidden files/folders by default.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14

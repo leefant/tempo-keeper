@@ -10,6 +10,7 @@ Chrome extension (Manifest V3, WXT, TypeScript) that switches YouTube playback s
 ## Environment
 - Node 22 (`.nvmrc`). Run `source ~/.nvm/nvm.sh && nvm use` before npm commands in a non-interactive shell; the system default is Node 20, which WXT 0.21 does not support.
 - Checks before finishing a change: `npm run compile`, `npm test`, `npm run build`.
+- CI (`.github/workflows/ci.yml`) runs the same checks on push to `main` and on pull requests; keep it in sync when adding checks or changing the Node version.
 
 ## Conventions
 - UI strings go through `lib/i18n` (English is the reference locale, Russian must have the same keys). No hard-coded UI text.
