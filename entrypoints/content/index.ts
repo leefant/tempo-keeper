@@ -19,6 +19,7 @@ export default defineContentScript({
     pipeline.onState = (state, sample) => overlay.update(state, sample);
 
     const unwatch = watchSettings((next) => {
+      if (ctx.isInvalid) return;
       settings = next;
       pipeline.updateSettings(next);
       overlay.setSettings(next);
@@ -37,18 +38,32 @@ export default defineContentScript({
     sync();
     ctx.setInterval(sync, 1000);
 
-    const onNavigate = () => {
+    // Removed automatically when the context is invalidated.
+    ctx.addEventListener(document, 'yt-navigate-finish' as keyof DocumentEventMap, () => {
       sync();
       pipeline.newVideo();
       overlay.clearHistory();
-    };
-    document.addEventListener('yt-navigate-finish', onNavigate);
+    });
 
+    // Runs when the extension is reloaded/updated/removed while this page stays open. The old
+    // script is then cut off from the extension: browser.* APIs (storage, runtime) throw, so every
+    // step is isolated, and the most important one (giving the speed back) goes first.
     ctx.onInvalidated(() => {
-      document.removeEventListener('yt-navigate-finish', onNavigate);
-      unwatch();
-      pipeline.detach();
-      overlay.unmount();
+      safely(() => pipeline.detach());
+      safely(() => overlay.unmount());
+      // Storage listeners die with the context. Even reading `browser.storage` may throw
+      // "Extension context invalidated" here, so the check itself is inside safely().
+      safely(() => {
+        if (browser.storage) unwatch();
+      });
     });
   },
 });
+
+function safely(fn: () => void): void {
+  try {
+    fn();
+  } catch {
+    /* the extension context is gone; nothing left to clean up there */
+  }
+}
