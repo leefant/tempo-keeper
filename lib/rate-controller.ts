@@ -13,6 +13,11 @@ export class RateController {
   private expectedRate: number | null = null;
   private graceUntil = 0;
   private lastType: SoundTypeId | null = null;
+  /**
+   * The speed chosen by the user or YouTube (the last rate not set by this controller).
+   * Restored when auto mode is turned off.
+   */
+  private baseRate = 1;
   manualOverride = false;
   onChange: (() => void) | null = null;
 
@@ -21,6 +26,7 @@ export class RateController {
   attach(video: HTMLMediaElement): void {
     this.detach();
     this.video = video;
+    this.baseRate = video.playbackRate;
     video.addEventListener('ratechange', this.onRateChange);
     video.addEventListener('loadedmetadata', this.onNewMedia);
     video.addEventListener('emptied', this.onNewMedia);
@@ -64,6 +70,13 @@ export class RateController {
     this.setRate(target);
   }
 
+  /** Returns to the user's / YouTube's own speed (used when auto mode is turned off). */
+  restoreBaseRate(): void {
+    const v = this.video;
+    if (!v || Math.abs(v.playbackRate - this.baseRate) < 0.001) return;
+    this.setRate(this.baseRate);
+  }
+
   /** Re-applies the rate for the last detected type (e.g. after settings changed). */
   reapply(): void {
     this.applyType(this.lastType);
@@ -87,7 +100,12 @@ export class RateController {
     if (!v) return;
     if (this.expectedRate !== null && Math.abs(v.playbackRate - this.expectedRate) < 0.001) {
       this.expectedRate = null;
-    } else if (performance.now() < this.graceUntil) {
+      this.onChange?.();
+      return;
+    }
+    // Changed by someone else (the user or YouTube): remember it as the base speed.
+    this.baseRate = v.playbackRate;
+    if (performance.now() < this.graceUntil) {
       // YouTube resets/restores the speed when a video loads: re-apply ours.
       queueMicrotask(() => this.reapply());
     } else if (this.getSettings().pauseOnManualChange) {

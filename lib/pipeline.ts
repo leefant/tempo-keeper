@@ -89,6 +89,7 @@ export class TempoPipeline {
   }
 
   detach(): void {
+    if (this.settings.enabled) this.rate.restoreBaseRate();
     this.tap?.stop();
     this.tap = null;
     this.rate.detach();
@@ -111,7 +112,8 @@ export class TempoPipeline {
       if (this.tap) void this.initClassifier();
     }
     if (next.enabled && !prev.enabled) this.rate.manualOverride = false;
-    this.rate.reapply();
+    if (!next.enabled && prev.enabled) this.rate.restoreBaseRate();
+    else this.rate.reapply();
     this.emit(false);
   }
 
