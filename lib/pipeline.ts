@@ -1,12 +1,12 @@
 import { AudioTap, type TapMode } from './audio/capture';
-import { createClassifier } from './classifiers/registry';
+import { createClassifier, type ClassifierEnv } from './classifiers/factory';
 import type { Classifier } from './classifiers/types';
 import { DecisionEngine } from './decision';
 import { RateController } from './rate-controller';
 import type { Settings } from './settings-schema';
 import type { Scores, SoundTypeId } from './sound-types';
 
-export type PipelineStatus = 'waiting' | 'auto' | 'manual' | 'disabled' | 'noAudio';
+export type PipelineStatus = 'waiting' | 'auto' | 'manual' | 'disabled' | 'noAudio' | 'loading' | 'error';
 
 export interface PipelineState {
   status: PipelineStatus;
@@ -15,7 +15,7 @@ export interface PipelineState {
   rate: number;
   classifierId: string;
   tapMode: TapMode | null;
-  debug: Record<string, number>;
+  debug: Record<string, number | string>;
 }
 
 /** Seconds of digital silence while playing before we assume the audio can't be read. */
@@ -30,6 +30,7 @@ export class TempoPipeline {
   private readonly decision = new DecisionEngine();
   private readonly rate: RateController;
   private lastVersion = -1;
+  private lastClassifierStatus: string | undefined;
   private zeroSamples = 0;
   private noAudio = false;
   private state: PipelineState;
@@ -40,10 +41,11 @@ export class TempoPipeline {
   constructor(
     private settings: Settings,
     private readonly workletUrl: string,
+    private readonly env: ClassifierEnv,
   ) {
     this.rate = new RateController(() => this.settings);
     this.rate.onChange = () => this.emit(false);
-    this.classifier = createClassifier(settings.classifierId);
+    this.classifier = createClassifier(settings.classifierId, env);
     this.state = {
       status: 'waiting',
       current: null,
@@ -85,7 +87,10 @@ export class TempoPipeline {
     const c = this.classifier;
     this.classifierReady = false;
     await c.init(this.tap!.sampleRate);
-    if (c === this.classifier) this.classifierReady = true;
+    if (c === this.classifier) {
+      this.classifierReady = true;
+      this.emit(false);
+    }
   }
 
   detach(): void {
@@ -107,7 +112,7 @@ export class TempoPipeline {
     this.settings = next;
     if (next.classifierId !== prev.classifierId) {
       this.classifier.dispose();
-      this.classifier = createClassifier(next.classifierId);
+      this.classifier = createClassifier(next.classifierId, this.env);
       this.resetAnalysis();
       if (this.tap) void this.initClassifier();
     }
@@ -131,6 +136,11 @@ export class TempoPipeline {
     if (!video || !this.tap) return;
     this.trackDigitalSilence(pcm, video);
     if (video.paused || !this.classifierReady) return;
+    const classifierStatus = this.classifier.getStatus?.();
+    if (classifierStatus !== this.lastClassifierStatus) {
+      this.lastClassifierStatus = classifierStatus;
+      this.emit(false);
+    }
 
     this.classifier.process(pcm, { playbackRate: video.playbackRate });
     if (this.classifier.version === this.lastVersion) return;
@@ -164,6 +174,8 @@ export class TempoPipeline {
     let status: PipelineStatus;
     if (!s.enabled) status = 'disabled';
     else if (this.noAudio) status = 'noAudio';
+    else if (this.classifier.getStatus?.() === 'error') status = 'error';
+    else if (this.classifier.getStatus?.() === 'loading') status = 'loading';
     else if (this.rate.manualOverride) status = 'manual';
     else if (this.decision.currentType === null) status = 'waiting';
     else status = 'auto';

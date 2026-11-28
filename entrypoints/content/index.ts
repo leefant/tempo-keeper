@@ -12,7 +12,9 @@ export default defineContentScript({
 
   async main(ctx) {
     let settings = await loadSettings();
-    const pipeline = new TempoPipeline(settings, browser.runtime.getURL('/pcm-tap-worklet.js'));
+    const pipeline = new TempoPipeline(settings, browser.runtime.getURL('/pcm-tap-worklet.js'), {
+      resolveUrl: (path) => browser.runtime.getURL(path as '/'),
+    });
     const overlay = new Overlay(settings);
     pipeline.onState = (state, sample) => overlay.update(state, sample);
 

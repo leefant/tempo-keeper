@@ -1,5 +1,7 @@
 import type { Scores } from '../sound-types';
 
+export type ClassifierStatus = 'loading' | 'ready' | 'error';
+
 export interface ClassifierContext {
   /** Current playback rate of the media: temporal features scale with it. */
   playbackRate: number;
@@ -19,7 +21,9 @@ export interface Classifier {
   /** Incremented every time getScores() changes; lets the pipeline skip stale results. */
   readonly version: number;
   /** Raw internal features for the debug overlay. */
-  getDebug?(): Record<string, number>;
+  getDebug?(): Record<string, number | string>;
+  /** For engines that load something (e.g. an ML model). Absent = always ready. */
+  getStatus?(): ClassifierStatus;
   /** Forget accumulated audio (e.g. a new video started). */
   reset(): void;
   dispose(): void;

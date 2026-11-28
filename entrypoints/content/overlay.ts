@@ -147,6 +147,8 @@ export class Overlay {
       manual: 'overlay.manual',
       disabled: 'overlay.disabled',
       noAudio: 'overlay.noAudio',
+      loading: 'overlay.loadingModel',
+      error: 'overlay.modelError',
     };
     const key = statusKey[state.status];
     this.statusEl.hidden = !key;
@@ -155,7 +157,7 @@ export class Overlay {
 
     if (this.settings.showGraph) {
       this.debugEl.textContent = Object.entries(state.debug)
-        .map(([k, v]) => `${k}=${v.toFixed(2)}`)
+        .map(([k, v]) => `${k}=${typeof v === 'number' ? v.toFixed(2) : v}`)
         .join('  ');
       this.scheduleDraw();
     }

@@ -6,7 +6,7 @@ export const en = {
   'type.unknown': 'Listening…',
 
   'classifier.heuristic': 'Heuristic (DSP, no AI)',
-  'classifier.yamnet': 'YAMNet (AI) — coming soon',
+  'classifier.yamnet': 'YAMNet (AI, TensorFlow.js)',
 
   'popup.language': 'Language',
   'popup.enabled': 'Automatic speed',
@@ -25,6 +25,8 @@ export const en = {
   'overlay.manual': 'manual',
   'overlay.disabled': 'off',
   'overlay.noAudio': 'no audio access',
+  'overlay.loadingModel': 'loading model…',
+  'overlay.modelError': 'model error',
 } as const;
 
 export type MessageKey = keyof typeof en;

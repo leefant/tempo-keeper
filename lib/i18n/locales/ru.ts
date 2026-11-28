@@ -7,7 +7,7 @@ export const ru: Record<MessageKey, string> = {
   'type.unknown': 'Слушаю…',
 
   'classifier.heuristic': 'Эвристика (DSP, без ИИ)',
-  'classifier.yamnet': 'YAMNet (ИИ) — скоро',
+  'classifier.yamnet': 'YAMNet (ИИ, TensorFlow.js)',
 
   'popup.language': 'Язык',
   'popup.enabled': 'Автоматическая скорость',
@@ -26,4 +26,6 @@ export const ru: Record<MessageKey, string> = {
   'overlay.manual': 'вручную',
   'overlay.disabled': 'выкл',
   'overlay.noAudio': 'нет доступа к звуку',
+  'overlay.loadingModel': 'загрузка модели…',
+  'overlay.modelError': 'ошибка модели',
 };
