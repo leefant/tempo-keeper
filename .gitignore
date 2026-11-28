@@ -3,3 +3,5 @@ node_modules
 .wxt
 *.log
 .idea
+data/recordings/
+data/fit-report.json

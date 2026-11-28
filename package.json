@@ -11,7 +11,8 @@
     "compile": "tsc --noEmit",
     "test": "vitest run",
     "postinstall": "wxt prepare",
-    "icons": "node scripts/build-icons.mjs"
+    "icons": "node scripts/build-icons.mjs",
+    "fit": "node scripts/fit-heuristic.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

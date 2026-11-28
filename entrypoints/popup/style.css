@@ -32,3 +32,12 @@ input[type='checkbox'] { accent-color: var(--accent); }
 .presets button.active { border-color: var(--accent); color: var(--accent); }
 .hint { margin: 0; font-size: 11px; color: var(--muted); }
 .reset { align-self: flex-start; }
+.rec-row { display: flex; align-items: center; gap: 8px; }
+.rec-button {
+  font: inherit; font-size: 12px; color: inherit; background: transparent; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
+}
+.rec-button:disabled { opacity: 0.5; cursor: default; }
+.rec-button.active { border-color: var(--accent); color: var(--accent); }
+.rec-status { font-size: 12px; color: var(--muted); }
+.rec-status.live::before { content: '●'; color: var(--accent); margin-right: 4px; }

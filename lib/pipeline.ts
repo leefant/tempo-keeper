@@ -1,7 +1,10 @@
 import { AudioTap, type TapMode } from './audio/capture';
 import { createClassifier, type ClassifierEnv } from './classifiers/factory';
 import type { Classifier } from './classifiers/types';
+import { HEURISTIC_PARAMS } from './classifiers/heuristic';
+import type { ClassifierId } from './classifiers/registry';
 import { DecisionEngine } from './decision';
+import { makeRow, Recorder, type RecordingFile, type RecordingStatus } from './recording';
 import { RateController } from './rate-controller';
 import type { Settings } from './settings-schema';
 import type { Scores, SoundTypeId } from './sound-types';
@@ -21,6 +24,9 @@ export interface PipelineState {
 /** Seconds of digital silence while playing before we assume the audio can't be read. */
 const NO_AUDIO_SEC = 5;
 
+/** Where the current page is, for recording rows. Supplied by the content script. */
+export type RecordingContext = () => { video: string; ad: boolean };
+
 /** capture → classifier → decision → rate controller, plus state for the indicator. */
 export class TempoPipeline {
   private video: HTMLMediaElement | null = null;
@@ -34,6 +40,14 @@ export class TempoPipeline {
   private zeroSamples = 0;
   private noAudio = false;
   private state: PipelineState;
+
+  // Recording mode: a second ("shadow") engine runs next to the main one, so that heuristic
+  // features and YAMNet answers are available for the same moment.
+  private readonly recorder = new Recorder();
+  private recordingContext: RecordingContext = () => ({ video: '', ad: false });
+  private shadow: Classifier | null = null;
+  private shadowReady = false;
+  private lastYamnetVersion = -1;
 
   /** Called on every state change; `sample` is true when a new classifier result arrived. */
   onState: ((state: PipelineState, sample: boolean) => void) | null = null;
@@ -79,6 +93,7 @@ export class TempoPipeline {
       return;
     }
     if (this.tap !== tap) return;
+    if (this.recorder.active) this.ensureShadow();
     await this.initClassifier();
     this.emit(false);
   }
@@ -115,6 +130,7 @@ export class TempoPipeline {
       this.classifier = createClassifier(next.classifierId, this.env);
       this.resetAnalysis();
       if (this.tap) void this.initClassifier();
+      if (this.recorder.active) this.ensureShadow();
     }
     if (next.enabled && !prev.enabled) this.rate.manualOverride = false;
     if (!next.enabled && prev.enabled) this.rate.restoreBaseRate();
@@ -122,7 +138,66 @@ export class TempoPipeline {
     this.emit(false);
   }
 
+  startRecording(context: RecordingContext): RecordingStatus {
+    this.recordingContext = context;
+    if (!this.recorder.active) this.recorder.start(performance.now());
+    this.ensureShadow();
+    return this.recordingStatus();
+  }
+
+  stopRecording(extensionVersion: string): RecordingFile {
+    const file = this.recorder.stop({ extensionVersion, heuristicParams: HEURISTIC_PARAMS, createdAt: new Date() });
+    this.shadow?.dispose();
+    this.shadow = null;
+    this.shadowReady = false;
+    return file;
+  }
+
+  recordingStatus(): RecordingStatus {
+    return this.recorder.status(performance.now());
+  }
+
+  /** Makes sure the engine that is not the main one runs as the shadow. */
+  private ensureShadow(): void {
+    const needed: ClassifierId = this.classifier.id === 'heuristic' ? 'yamnet' : 'heuristic';
+    if (this.shadow?.id === needed) return;
+    this.shadow?.dispose();
+    const shadow = createClassifier(needed, this.env);
+    this.shadow = shadow;
+    this.shadowReady = false;
+    this.lastYamnetVersion = -1;
+    if (this.tap) {
+      void shadow.init(this.tap.sampleRate).then(() => {
+        if (this.shadow === shadow) this.shadowReady = true;
+      });
+    }
+  }
+
+  private engines(): { heuristic: Classifier; yamnet: Classifier } | null {
+    if (!this.shadow || !this.shadowReady || !this.classifierReady) return null;
+    const pair = [this.classifier, this.shadow];
+    const heuristic = pair.find((c) => c.id === 'heuristic');
+    const yamnet = pair.find((c) => c.id === 'yamnet');
+    return heuristic && yamnet ? { heuristic, yamnet } : null;
+  }
+
+  private record(video: HTMLMediaElement): void {
+    const e = this.engines();
+    if (!e || e.yamnet.version === this.lastYamnetVersion) return;
+    this.lastYamnetVersion = e.yamnet.version;
+    const hScores = e.heuristic.getScores();
+    if (!hScores || !e.yamnet.getScores()) return;
+    const row = makeRow(
+      { debug: e.heuristic.getDebug?.() ?? {}, scores: hScores },
+      { debug: e.yamnet.getDebug?.() ?? {} },
+      { t: video.currentTime, rate: video.playbackRate, ...this.recordingContext() },
+    );
+    if (row) this.recorder.add(row, performance.now());
+  }
+
   private resetAnalysis(): void {
+    this.shadow?.reset();
+    this.lastYamnetVersion = -1;
     this.classifier.reset();
     this.decision.reset();
     this.rate.resetType();
@@ -142,7 +217,11 @@ export class TempoPipeline {
       this.emit(false);
     }
 
-    this.classifier.process(pcm, { playbackRate: video.playbackRate });
+    const ctx = { playbackRate: video.playbackRate };
+    this.classifier.process(pcm, ctx);
+    if (this.shadow && this.shadowReady) this.shadow.process(pcm, ctx);
+    if (this.recorder.active) this.record(video);
+
     if (this.classifier.version === this.lastVersion) return;
     this.lastVersion = this.classifier.version;
     const scores = this.classifier.getScores();
