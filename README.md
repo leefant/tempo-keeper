@@ -4,6 +4,8 @@
 
 # Tempo Keeper
 
+[![CI](https://github.com/leefant/tempo-keeper/actions/workflows/ci.yml/badge.svg)](https://github.com/leefant/tempo-keeper/actions/workflows/ci.yml)
+
 A Chrome extension for YouTube that changes playback speed based on what is playing: **speech** at a fast speed (2× by default), **music** at normal speed (1×). It is made for gear and instrument review videos, where you want to get through the talking quickly but hear the playing as it was recorded.
 
 The sound type is detected live in the browser from the video's audio. Nothing is sent anywhere.
@@ -63,6 +65,17 @@ After changing the code, run `npm run build` again and click **Reload** on the e
 | `npm run compile` | Type check (`tsc --noEmit`) |
 | `npm run zip` | Packs a zip for the Chrome Web Store |
 | `npm run icons` | Renders the PNG icons from the SVG sources |
+
+### Continuous integration
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `main` and on every pull request:
+
+1. installs Node from `.nvmrc` and the dependencies (`npm ci`);
+2. checks types (`npm run compile`);
+3. runs the unit tests (`npm test`);
+4. builds and zips the extension (`npm run zip`).
+
+The zip is attached to the run as an artifact (kept for 14 days). Download it from the run page, unzip it and load the folder with **Load unpacked**. You can also start a run by hand from the Actions tab (**Run workflow**).
 
 ### Icons
 
