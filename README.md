@@ -162,7 +162,7 @@ All weights and thresholds live in `HEURISTIC_PARAMS` in [`lib/classifiers/heuri
 
 ## Tuning the heuristic
 
-The heuristic's weights were first set by hand and checked only on synthetic signals; the current ones were fitted on 9 instrument reviews (about 2.5 hours). To tune them further on real reviews, the extension can record data while you watch, and a script fits the weights, with YAMNet acting as the "teacher".
+The heuristic's weights are set by hand. Weights fitted on 9 instrument reviews scored better against YAMNet in cross-validation but worked noticeably worse in real use, so the hand-set ones were restored. Before applying fitted weights, try them while watching, not only by the script's numbers. To tune them on real reviews, the extension can record data while you watch, and a script fits the weights, with YAMNet acting as the "teacher".
 
 **1. Record.** The recording section is hidden in the popup by default: set `SHOW_RECORDING = true` in [`entrypoints/popup/main.ts`](entrypoints/popup/main.ts) and rebuild. Open a review on YouTube, click the extension icon and press **Start recording** in the "Recording for tuning" section. While recording, the heuristic and YAMNet both run, and about twice a second the extension stores the heuristic's features next to YAMNet's answer for the same moment. You can switch between videos in the same tab. Press **Stop and save**: the browser saves `tempo-keeper-recording-<date>.json` to Downloads.
 
@@ -254,7 +254,7 @@ tests/                   unit tests on synthetic signals
 
 - [x] YAMNet classifier (TensorFlow.js)
 - [x] Tools for tuning the heuristic: recording mode and `npm run fit`
-- [x] Tuning the heuristic on real reviews (9 videos: agreement with YAMNet 84.0% → 87.9%, music recognised 77.6% → 82.5%)
+- [ ] Tuning the heuristic on real reviews (a first fit on 9 videos looked better by the numbers but was worse in use and was reverted)
 - [x] Firefox support
 - [x] Icons
 - [ ] Chrome Web Store release
