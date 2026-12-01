@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/leefant/tempo-keeper/actions/workflows/ci.yml/badge.svg)](https://github.com/leefant/tempo-keeper/actions/workflows/ci.yml)
 
-A Chrome extension for YouTube that changes playback speed based on what is playing: **speech** at a fast speed (2× by default), **music** at normal speed (1×). It is made for gear and instrument review videos, where you want to get through the talking quickly but hear the playing as it was recorded.
+A Chrome and Firefox extension for YouTube that changes playback speed based on what is playing: **speech** at a fast speed (2× by default), **music** at normal speed (1×). It is made for gear and instrument review videos, where you want to get through the talking quickly but hear the playing as it was recorded.
 
 The sound type is detected live in the browser from the video's audio. Nothing is sent anywhere.
 
@@ -26,7 +26,7 @@ The sound type is detected live in the browser from the video's audio. Nothing i
 ## Requirements
 
 - Node.js **22.12+**. The project pins Node 22 in `.nvmrc`.
-- Google Chrome or another Chromium-based browser.
+- Google Chrome (or another Chromium-based browser), or Firefox 140+.
 
 ## Getting started
 
@@ -57,6 +57,23 @@ npm run build
 
 After changing the code, run `npm run build` again and click **Reload** on the extension's card.
 
+### Firefox
+
+```bash
+npm run dev:firefox     # separate Firefox profile with the extension, reloads on changes
+npm run build:firefox   # production build in .output/firefox-mv3
+```
+
+To install a build by hand:
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and select `.output/firefox-mv3/manifest.json`.
+3. Reload any open YouTube tabs.
+
+A temporary add-on is removed when Firefox closes. Regular Firefox installs only add-ons signed by Mozilla, so for a permanent install upload `npm run zip:firefox` output to [addons.mozilla.org](https://addons.mozilla.org/developers/): either listed publicly or "on your own" (unlisted), which signs the file without publishing it. Firefox Developer Edition and Nightly can also install unsigned zips after setting `xpinstall.signatures.required` to `false` in `about:config`.
+
+The Firefox build is the same code and Manifest V3. The add-on ID (`tempo-keeper@leefant`), the minimum version and the "collects no data" declaration required by addons.mozilla.org are set in [`wxt.config.ts`](wxt.config.ts).
+
 ### Other commands
 
 | Command | What it does |
@@ -64,6 +81,7 @@ After changing the code, run `npm run build` again and click **Reload** on the e
 | `npm test` | Unit tests (vitest) |
 | `npm run compile` | Type check (`tsc --noEmit`) |
 | `npm run zip` | Packs a zip for the Chrome Web Store |
+| `npm run zip:firefox` | Packs a zip for addons.mozilla.org, plus the sources zip its review asks for |
 | `npm run icons` | Renders the PNG icons from the SVG sources |
 | `npm run fit` | Tunes the heuristic on recordings (see [Tuning the heuristic](#tuning-the-heuristic)) |
 
@@ -74,20 +92,9 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 1. installs Node from `.nvmrc` and the dependencies (`npm ci`);
 2. checks types (`npm run compile`);
 3. runs the unit tests (`npm test`);
-4. builds and zips the extension (`npm run zip`).
+4. builds and zips the extension for Chrome and Firefox (`npm run zip`, `npm run zip:firefox`).
 
-The zip is attached to the run as an artifact (kept for 14 days). Download it from the run page, unzip it and load the folder with **Load unpacked**. You can also start a run by hand from the Actions tab (**Run workflow**).
-
-### Continuous integration
-
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `main` and on every pull request:
-
-1. installs Node from `.nvmrc` and the dependencies (`npm ci`);
-2. checks types (`npm run compile`);
-3. runs the unit tests (`npm test`);
-4. builds and zips the extension (`npm run zip`).
-
-The zip is attached to the run as an artifact (kept for 14 days). Download it from the run page, unzip it and load the folder with **Load unpacked**. You can also start a run by hand from the Actions tab (**Run workflow**).
+The zips are attached to the run as artifacts (kept for 14 days). Download one from the run page, unzip it and load it as described above. You can also start a run by hand from the Actions tab (**Run workflow**).
 
 ### Icons
 
@@ -241,13 +248,13 @@ tests/                   unit tests on synthetic signals
 - The heuristic is the simplest and least accurate method. It struggles with speech over a playing instrument, with playing that has commentary on top, and with rhythmic music around 4–8 Hz.
 - YAMNet was trained on audio at normal speed. At 2× speech is usually still recognised, but confidence may drop. TensorFlow.js adds about 1 MB to the content script, and on machines without a GPU inference runs on the CPU and loads it more.
 - Switching lags behind the sound: the configurable delay (0.6–2 s by default) plus about a second the classifier needs to hear the new sound (the heuristic looks at a 1.5 s window, YAMNet at 0.96 s). Even with zero delay it is not instant. The rewind option partly makes up for it.
-- Chrome only for now. The code uses standard WebExtensions and Web Audio APIs, so a Firefox port should be straightforward.
+- In Chrome, every file of the YAMNet model logs "Unsafe attempt to load URL … Domains, protocols and ports must match" on the extensions page. The files do load (checked: every request returns 200) and the model works; Chrome reports any content-script read of the extension's own files this way. Firefox does not.
 
 ## Roadmap
 
 - [x] YAMNet classifier (TensorFlow.js)
 - [x] Tools for tuning the heuristic: recording mode and `npm run fit`
 - [x] Tuning the heuristic on real reviews (9 videos: agreement with YAMNet 84.0% → 87.9%, music recognised 77.6% → 82.5%)
-- [ ] Firefox support
+- [x] Firefox support
 - [x] Icons
 - [ ] Chrome Web Store release

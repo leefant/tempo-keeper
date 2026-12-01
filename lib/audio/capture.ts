@@ -20,29 +20,29 @@ function getContext(): AudioContext {
   return sharedContext;
 }
 
-/** Resolves when the context is running; resumes on the first user gesture if necessary. */
-async function ensureRunning(ctx: AudioContext): Promise<void> {
-  if (ctx.state === 'running') return;
-  try {
-    await ctx.resume();
-  } catch {
-    /* needs a gesture */
-  }
-  if ((ctx.state as AudioContextState) === 'running') return;
-  await new Promise<void>((resolve) => {
-    const events = ['pointerdown', 'keydown'] as const;
-    const onGesture = async () => {
-      try {
-        await ctx.resume();
-      } catch {
-        return;
-      }
-      if (ctx.state === 'running') {
-        events.forEach((e) => window.removeEventListener(e, onGesture, true));
-        resolve();
-      }
+/**
+ * Resolves when the context is running. Browsers keep a new context suspended until the user
+ * interacts with the page, so resume() is retried on every gesture until it takes effect.
+ *
+ * Never `await ctx.resume()` here: while autoplay blocks audio, Chrome resolves it with the
+ * context still suspended, but Firefox leaves the promise pending until audio is allowed, which
+ * would stop us from ever listening for the gesture. The 'statechange' event is the signal.
+ */
+function ensureRunning(ctx: AudioContext): Promise<void> {
+  if (ctx.state === 'running') return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    // Browsers differ in which input event grants user activation: listen to all of them.
+    const events = ['pointerdown', 'mousedown', 'pointerup', 'click', 'keydown', 'touchend'] as const;
+    const tryResume = () => void ctx.resume().catch(() => {});
+    const onStateChange = () => {
+      if (ctx.state !== 'running') return;
+      events.forEach((e) => window.removeEventListener(e, tryResume, true));
+      ctx.removeEventListener('statechange', onStateChange);
+      resolve();
     };
-    events.forEach((e) => window.addEventListener(e, onGesture, true));
+    events.forEach((e) => window.addEventListener(e, tryResume, true));
+    ctx.addEventListener('statechange', onStateChange);
+    tryResume(); // enough when the page already has user activation
   });
 }
 
@@ -95,11 +95,10 @@ export class AudioTap {
     this.sink.gain.value = 0;
     this.sink.connect(ctx.destination);
 
-    if (await loadWorklet(ctx, this.workletUrl)) {
-      if (this.stopped) return;
-      const node = new AudioWorkletNode(ctx, 'pcm-tap', { numberOfInputs: 1, numberOfOutputs: 1 });
-      node.port.onmessage = (e: MessageEvent<Float32Array>) => this.onPcm(e.data);
-      this.node = node;
+    const worklet = (await loadWorklet(ctx, this.workletUrl)) ? this.createWorkletNode(ctx) : null;
+    if (this.stopped) return;
+    if (worklet) {
+      this.node = worklet;
       this.mode = 'worklet';
     } else {
       const sp = ctx.createScriptProcessor(2048, 2, 1);
@@ -117,6 +116,18 @@ export class AudioTap {
     }
     source.connect(this.node);
     this.node.connect(this.sink);
+  }
+
+  /** null when the browser refuses (e.g. a content-script sandbox without AudioWorklet support). */
+  private createWorkletNode(ctx: AudioContext): AudioWorkletNode | null {
+    try {
+      const node = new AudioWorkletNode(ctx, 'pcm-tap', { numberOfInputs: 1, numberOfOutputs: 1 });
+      node.port.onmessage = (e: MessageEvent<Float32Array>) => this.onPcm(e.data);
+      return node;
+    } catch (err) {
+      console.warn('[tempo-keeper] AudioWorkletNode unavailable, falling back to ScriptProcessor', err);
+      return null;
+    }
   }
 
   stop(): void {

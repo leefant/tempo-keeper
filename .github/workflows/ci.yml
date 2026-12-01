@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   check:
-    name: Type check, test, build
+    name: Type check, test, build (Chrome + Firefox)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -39,15 +39,29 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Build and zip the extension
+      - name: Build and zip the extension for Chrome
         run: npm run zip
 
-      - name: Upload the extension zip
+      - name: Build and zip the extension for Firefox
+        run: npm run zip:firefox
+
+      - name: Upload the Chrome zip
         uses: actions/upload-artifact@v4
         with:
           name: tempo-keeper-chrome-${{ github.sha }}
           path: .output/*-chrome.zip
           # .output starts with a dot; upload-artifact skips hidden files/folders by default.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload the Firefox zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: tempo-keeper-firefox-${{ github.sha }}
+          path: |
+            .output/*-firefox.zip
+            .output/*-sources.zip
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
