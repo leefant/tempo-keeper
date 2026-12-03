@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="280" viewBox="0 0 440 280">
+  <!-- Chrome Web Store small promo tile (440x280). Rendered by scripts/build-store-images.mjs. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22324a"/>
+      <stop offset="1" stop-color="#141c28"/>
+    </linearGradient>
+  </defs>
+  <rect width="440" height="280" fill="url(#bg)"/>
+
+  <!-- Icon motif: speech waveform | music note -->
+  <g transform="translate(22 80)">
+    <g stroke="#4fc3f7" stroke-width="5" stroke-linecap="round">
+      <line x1="18" y1="50" x2="18" y2="70"/>
+      <line x1="28" y1="34" x2="28" y2="86"/>
+      <line x1="38" y1="44" x2="38" y2="76"/>
+      <line x1="48" y1="28" x2="48" y2="92"/>
+      <line x1="58" y1="48" x2="58" y2="72"/>
+    </g>
+    <line x1="68" y1="22" x2="68" y2="98" stroke="#ffffff" stroke-opacity="0.25" stroke-width="2"/>
+    <circle cx="87" cy="84" r="10" fill="#ffb74d"/>
+    <path d="M96 84 V32 Q106 36 108 50" fill="none" stroke="#ffb74d" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <g font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
+    <text x="158" y="128" font-size="30" font-weight="bold" fill="#ffffff">Tempo Keeper</text>
+    <text x="159" y="164" font-size="19"><tspan fill="#4fc3f7">Speech <tspan font-weight="bold">2×</tspan></tspan><tspan fill="#ffffff" fill-opacity="0.4">  ·  </tspan><tspan fill="#ffb74d">Music <tspan font-weight="bold">1×</tspan></tspan></text>
+    <text x="159" y="194" font-size="14" fill="#ffffff" fill-opacity="0.6">Auto speed for YouTube</text>
+  </g>
+</svg>

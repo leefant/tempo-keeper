@@ -25,6 +25,8 @@ export default defineConfig({
           // Required by addons.mozilla.org: the extension collects and sends no data.
           data_collection_permissions: { required: ['none'] },
         },
+        // Firefox for Android understands data_collection_permissions only from 142.
+        gecko_android: { strict_min_version: '142.0' },
       },
     }),
   }),
